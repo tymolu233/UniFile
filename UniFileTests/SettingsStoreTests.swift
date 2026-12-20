@@ -13,6 +13,7 @@ final class SettingsStoreTests: XCTestCase {
         store.listing.sortKey = .size
         store.listing.iconView = true
         store.playerEngine = .mpv
+        store.lastTab = 2
 
         let reloaded = SettingsStore(defaults: defaults)
         XCTAssertTrue(reloaded.listing.showHiddenFiles)
@@ -20,5 +21,6 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(reloaded.listing.sortKey, .size)
         XCTAssertTrue(reloaded.listing.iconView)
         XCTAssertEqual(reloaded.playerEngine, .mpv)
+        XCTAssertEqual(reloaded.lastTab, 2)
     }
 }

@@ -26,10 +26,13 @@ struct SettingsView: View {
                         Text(L10n.t("player.mpv")).tag(PlayerEnginePreference.mpv)
                     }
                     Button(L10n.t("settings.clearCache")) { model.clearCache() }
+                    Button(L10n.t("settings.clearHistory"), role: .destructive) { model.clearHistory() }
                 }
                 Section(L10n.t("settings.about")) {
                     Text("UniFile 1.0")
                     Text("com.tymolu233.unifile")
+                        .foregroundColor(.secondary)
+                    Text(L10n.t("settings.languageHint"))
                         .foregroundColor(.secondary)
                 }
             }

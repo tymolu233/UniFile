@@ -16,11 +16,11 @@ final class SMBVolume: VolumeProtocol, @unchecked Sendable {
         self.metadata = metadata
         self.password = password
         guard let url = URL(string: "smb://\(metadata.host)") else {
-            throw UniFileError.invalidConnection("SMB 地址无效")
+            throw UniFileError.invalidConnection(L10n.t("error.invalidSMB"))
         }
         let credential = URLCredential(user: metadata.username, password: password, persistence: .forSession)
         guard let manager = SMB2Manager(url: url, domain: metadata.domain, credential: credential) else {
-            throw UniFileError.invalidConnection("无法创建 SMB 客户端")
+            throw UniFileError.invalidConnection(L10n.t("error.smbClient"))
         }
         self.manager = manager
     }

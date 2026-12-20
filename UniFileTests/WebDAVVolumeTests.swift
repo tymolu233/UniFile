@@ -97,6 +97,36 @@ final class WebDAVVolumeTests: XCTestCase {
         XCTAssertEqual(items.count, 1000)
     }
 
+    func testListKeepsOnlyDirectChildren() async throws {
+        let xml = """
+        <?xml version="1.0"?>
+        <d:multistatus xmlns:d="DAV:">
+          <d:response>
+            <d:href>/dav/</d:href>
+            <d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat>
+          </d:response>
+          <d:response>
+            <d:href>/dav/Movies/</d:href>
+            <d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat>
+          </d:response>
+          <d:response>
+            <d:href>/dav/Movies/clip.mkv</d:href>
+            <d:propstat><d:prop>
+              <d:getcontentlength>99</d:getcontentlength>
+              <d:resourcetype/>
+            </d:prop></d:propstat>
+          </d:response>
+        </d:multistatus>
+        """
+        StubURLProtocol.handler = { request in
+            let response = HTTPURLResponse(url: request.url!, statusCode: 207, httpVersion: nil, headerFields: nil)!
+            return (response, Data(xml.utf8))
+        }
+        let volume = makeVolume()
+        let items = try await volume.list(path: VirtualPath(locationId: volume.locationId))
+        XCTAssertEqual(items.map(\.name), ["Movies"])
+    }
+
     func testListUsesHrefNameWhenDisplayNameDiffers() async throws {
         let xml = """
         <?xml version="1.0"?>

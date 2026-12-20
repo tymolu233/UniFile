@@ -58,6 +58,10 @@ final class MPVPlayerController: UIViewController {
         setDouble(MPVProperty.timePos, seconds)
     }
 
+    func setSpeed(_ speed: Double) {
+        setDouble(MPVProperty.speed, speed)
+    }
+
     func togglePause() {
         setFlag(MPVProperty.pause, !getFlag(MPVProperty.pause))
     }
@@ -169,6 +173,7 @@ final class MPVPlaybackState: ObservableObject {
     @Published var time: Double = 0
     @Published var duration: Double = 0
     @Published var paused = false
+    @Published var speed: Double = 1
     weak var controller: MPVPlayerController?
 
     func togglePause() {
@@ -179,6 +184,11 @@ final class MPVPlaybackState: ObservableObject {
     func seek(to seconds: Double) {
         controller?.seek(to: seconds)
         time = seconds
+    }
+
+    func setSpeed(_ value: Double) {
+        speed = value
+        controller?.setSpeed(value)
     }
 }
 

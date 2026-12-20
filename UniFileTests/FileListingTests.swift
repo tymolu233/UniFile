@@ -40,6 +40,15 @@ final class FileListingTests: XCTestCase {
         XCTAssertEqual(FileListing.apply(items, preferences: preferences).map(\.name), ["a.mp4", "b.mov"])
     }
 
+    func testSearchFiltersByName() {
+        let items = [
+            FileItem(id: "a", name: "Holiday.mp4", kind: .file),
+            FileItem(id: "b", name: "notes.txt", kind: .file)
+        ]
+        let listed = FileListing.apply(items, preferences: ListingPreferences(), query: "holi")
+        XCTAssertEqual(listed.map(\.name), ["Holiday.mp4"])
+    }
+
     func testDisplayNameCanHideExtension() {
         let item = FileItem(id: "1", name: "Clip.mp4", kind: .file)
         XCTAssertEqual(item.displayName(showExtension: false), "Clip")

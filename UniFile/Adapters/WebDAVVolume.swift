@@ -47,9 +47,7 @@ final class WebDAVVolume: NSObject, VolumeProtocol, URLSessionDelegate, @uncheck
         let current = normalize(path: path)
         return parsed.compactMap { entry in
             let hrefPath = normalizeHref(entry.href)
-            let hrefTrimmed = hrefPath.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-            let currentTrimmed = current.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-            if hrefTrimmed == currentTrimmed { return nil }
+            guard isDirectChild(hrefPath, of: current) else { return nil }
             guard !entry.name.isEmpty, entry.name != ".", entry.name != ".." else { return nil }
             return FileItem(
                 id: entry.name,
@@ -192,7 +190,7 @@ final class WebDAVVolume: NSObject, VolumeProtocol, URLSessionDelegate, @uncheck
         let joined = (base + path.components).map { $0.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? $0 }
         components.percentEncodedPath = "/" + joined.joined(separator: "/")
         guard let url = components.url else {
-            throw UniFileError.invalidConnection("WebDAV 地址无效")
+            throw UniFileError.invalidConnection(L10n.t("error.invalidWebDAV"))
         }
         return url
     }
@@ -218,13 +216,23 @@ final class WebDAVVolume: NSObject, VolumeProtocol, URLSessionDelegate, @uncheck
 
     private func throwIfNeeded(_ response: URLResponse, allowed: [Int] = [200, 207]) throws {
         guard let http = response as? HTTPURLResponse else {
-            throw UniFileError.network("无效的 WebDAV 响应")
+            throw UniFileError.network(L10n.t("error.invalidWebDAVResponse"))
         }
         if http.statusCode == 401 || http.statusCode == 403 {
             throw UniFileError.authExpired
         }
         guard allowed.contains(http.statusCode) else {
-            throw UniFileError.network("WebDAV 错误 \(http.statusCode)")
+            throw UniFileError.network(String(format: L10n.t("error.webdavStatus"), http.statusCode))
         }
+    }
+
+    private func isDirectChild(_ hrefPath: String, of current: String) -> Bool {
+        let hrefTrimmed = hrefPath.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let currentTrimmed = current.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        if hrefTrimmed == currentTrimmed { return false }
+        let prefix = currentTrimmed.isEmpty ? "" : currentTrimmed + "/"
+        guard hrefTrimmed.hasPrefix(prefix) else { return currentTrimmed.isEmpty && !hrefTrimmed.contains("/") }
+        let remainder = String(hrefTrimmed.dropFirst(prefix.count))
+        return !remainder.isEmpty && !remainder.contains("/")
     }
 }

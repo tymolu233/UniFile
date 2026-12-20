@@ -52,6 +52,14 @@ struct FileItem: Identifiable, Hashable, Codable, Sendable {
 
     var isArchive: Bool { fileExtension == "zip" }
 
+    var isImage: Bool {
+        ["jpg", "jpeg", "png", "gif", "heic", "heif", "webp", "bmp", "tif", "tiff"].contains(fileExtension)
+    }
+
+    var isPreviewable: Bool {
+        isImage || ["txt", "md", "json", "xml", "csv", "log", "rtf", "pdf", "html", "htm"].contains(fileExtension)
+    }
+
     func displayName(showExtension: Bool) -> String {
         if showExtension || isDirectory { return name }
         let base = (name as NSString).deletingPathExtension

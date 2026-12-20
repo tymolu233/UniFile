@@ -22,7 +22,7 @@ final class KeychainStore: SecretStore, @unchecked Sendable {
         ]
         let status = SecItemAdd(query as CFDictionary, nil)
         guard status == errSecSuccess else {
-            throw UniFileError.operationFailed("无法写入 Keychain")
+            throw UniFileError.operationFailed(L10n.t("error.keychainWrite"))
         }
     }
 
@@ -38,7 +38,7 @@ final class KeychainStore: SecretStore, @unchecked Sendable {
         let status = SecItemCopyMatching(query as CFDictionary, &item)
         if status == errSecItemNotFound { return nil }
         guard status == errSecSuccess, let data = item as? Data else {
-            throw UniFileError.operationFailed("无法读取 Keychain")
+            throw UniFileError.operationFailed(L10n.t("error.keychainRead"))
         }
         return try JSONDecoder().decode(ConnectionSecret.self, from: data)
     }
@@ -51,7 +51,7 @@ final class KeychainStore: SecretStore, @unchecked Sendable {
         ]
         let status = SecItemDelete(query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
-            throw UniFileError.operationFailed("无法删除 Keychain 项")
+            throw UniFileError.operationFailed(L10n.t("error.keychainDelete"))
         }
     }
 }

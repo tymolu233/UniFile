@@ -10,6 +10,9 @@ struct UniFileApp: App {
                 .environmentObject(model)
                 .environmentObject(model.connectionStore)
                 .environmentObject(model.settings)
+                .onOpenURL { _ in
+                    model.settings.lastTab = 0
+                }
         }
     }
 }

@@ -20,5 +20,11 @@ final class PlaybackHistoryStoreTests: XCTestCase {
         let loaded = try store.record(id: "clip")
         XCTAssertEqual(loaded?.positionSec, 42)
         XCTAssertEqual(try store.continueWatching().map(\.id), ["clip"])
+
+        try store.delete(id: "clip")
+        XCTAssertNil(try store.record(id: "clip"))
+        try store.upsert(record)
+        try store.clear()
+        XCTAssertTrue(try store.all().isEmpty)
     }
 }

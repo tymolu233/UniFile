@@ -10,6 +10,9 @@ struct PlayerScreen: View {
     @State private var player: AVPlayer?
     @State private var timeObserver: Any?
     @StateObject private var mpvState = MPVPlaybackState()
+    @State private var speed: Double = 1
+
+    private let speeds: [Double] = [0.5, 1, 1.25, 1.5, 2]
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -29,19 +32,35 @@ struct PlayerScreen: View {
             }
             .ignoresSafeArea()
 
-            Button(L10n.t("player.close")) {
-                stopAVPlayer()
-                if session.backend == .mpv {
-                    model.saveProgress(session: session, position: mpvState.time, duration: mpvState.duration)
+            HStack {
+                Button(L10n.t("player.close")) {
+                    stopAVPlayer()
+                    if session.backend == .mpv {
+                        model.saveProgress(session: session, position: mpvState.time, duration: mpvState.duration)
+                    }
+                    dismiss()
+                    model.playback = nil
                 }
-                dismiss()
-                model.playback = nil
+                .padding()
+                .background(.ultraThinMaterial)
+                .clipShape(Capsule())
+
+                Spacer()
+
+                Menu {
+                    ForEach(speeds, id: \.self) { value in
+                        Button(speedLabel(value)) { applySpeed(value) }
+                    }
+                } label: {
+                    Text(speedLabel(speed))
+                        .padding()
+                        .background(.ultraThinMaterial)
+                        .clipShape(Capsule())
+                }
             }
             .padding()
-            .background(.ultraThinMaterial)
-            .clipShape(Capsule())
-            .padding()
         }
+        .onAppear(perform: activateAudioSession)
     }
 
     private var mpvControls: some View {
@@ -92,6 +111,7 @@ struct PlayerScreen: View {
                 await avPlayer.seek(to: CMTime(seconds: session.startPosition, preferredTimescale: 600))
             }
             avPlayer.play()
+            avPlayer.rate = Float(speed)
         }
     }
 
@@ -107,6 +127,24 @@ struct PlayerScreen: View {
             model.saveProgress(session: session, position: position, duration: duration.isFinite ? duration : 0)
         }
         player.pause()
+    }
+
+    private func applySpeed(_ value: Double) {
+        speed = value
+        if session.backend == .avPlayer {
+            player?.rate = Float(value)
+        } else {
+            mpvState.setSpeed(value)
+        }
+    }
+
+    private func activateAudioSession() {
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        try? AVAudioSession.sharedInstance().setActive(true)
+    }
+
+    private func speedLabel(_ value: Double) -> String {
+        value == 1 ? "1x" : String(format: "%gx", value)
     }
 
     private func timeLabel(_ seconds: Double) -> String {

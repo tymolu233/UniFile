@@ -28,7 +28,7 @@ final class PlaybackHistoryStore: @unchecked Sendable {
     init(fileURL: URL) throws {
         try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         if sqlite3_open(fileURL.path, &db) != SQLITE_OK {
-            throw UniFileError.operationFailed("无法打开播放历史数据库")
+            throw UniFileError.operationFailed(L10n.t("error.historyOpen"))
         }
         try exec("""
         CREATE TABLE IF NOT EXISTS playback_history (
@@ -62,7 +62,7 @@ final class PlaybackHistoryStore: @unchecked Sendable {
             """
             var statement: OpaquePointer?
             guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
-                throw UniFileError.operationFailed("无法写入播放历史")
+                throw UniFileError.operationFailed(L10n.t("error.historyWrite"))
             }
             defer { sqlite3_finalize(statement) }
             sqlite3_bind_text(statement, 1, record.id, -1, SQLITE_TRANSIENT)
@@ -74,7 +74,7 @@ final class PlaybackHistoryStore: @unchecked Sendable {
             sqlite3_bind_double(statement, 7, record.durationSec)
             sqlite3_bind_double(statement, 8, record.updatedAt.timeIntervalSince1970)
             guard sqlite3_step(statement) == SQLITE_DONE else {
-                throw UniFileError.operationFailed("无法保存播放历史")
+                throw UniFileError.operationFailed(L10n.t("error.historySave"))
             }
         }
     }
@@ -88,7 +88,7 @@ final class PlaybackHistoryStore: @unchecked Sendable {
             let sql = "SELECT id, location_id, virtual_path, item_id, title, position_sec, duration_sec, updated_at FROM playback_history ORDER BY updated_at DESC;"
             var statement: OpaquePointer?
             guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
-                throw UniFileError.operationFailed("无法读取播放历史")
+                throw UniFileError.operationFailed(L10n.t("error.historyRead"))
             }
             defer { sqlite3_finalize(statement) }
             var rows: [PlaybackRecord] = []
@@ -114,8 +114,25 @@ final class PlaybackHistoryStore: @unchecked Sendable {
         try all().filter(\.isContinueWatching)
     }
 
+    func delete(id: String) throws {
+        try queue.sync {
+            let sql = "DELETE FROM playback_history WHERE id = ?;"
+            var statement: OpaquePointer?
+            guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
+                throw UniFileError.operationFailed(L10n.t("error.historyWrite"))
+            }
+            defer { sqlite3_finalize(statement) }
+            sqlite3_bind_text(statement, 1, id, -1, SQLITE_TRANSIENT)
+            guard sqlite3_step(statement) == SQLITE_DONE else {
+                throw UniFileError.operationFailed(L10n.t("error.historySave"))
+            }
+        }
+    }
+
     func clear() throws {
-        try exec("DELETE FROM playback_history;")
+        try queue.sync {
+            try exec("DELETE FROM playback_history;")
+        }
     }
 
     static func makeID(locationId: UUID, path: VirtualPath, item: FileItem) -> String {

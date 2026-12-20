@@ -14,8 +14,13 @@ struct ListingPreferences: Codable, Equatable, Sendable {
 }
 
 enum FileListing {
-    static func apply(_ items: [FileItem], preferences: ListingPreferences) -> [FileItem] {
-        let visible = items.filter { preferences.showHiddenFiles || !$0.isHidden }
+    static func apply(_ items: [FileItem], preferences: ListingPreferences, query: String = "") -> [FileItem] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let visible = items.filter { item in
+            let hiddenOK = preferences.showHiddenFiles || !item.isHidden
+            let queryOK = trimmed.isEmpty || item.name.localizedCaseInsensitiveContains(trimmed)
+            return hiddenOK && queryOK
+        }
         return visible.sorted { lhs, rhs in
             if preferences.foldersFirst, lhs.isDirectory != rhs.isDirectory {
                 return lhs.isDirectory && !rhs.isDirectory

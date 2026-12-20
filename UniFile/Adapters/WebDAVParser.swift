@@ -26,7 +26,7 @@ final class WebDAVParser: NSObject, XMLParserDelegate {
         parser.delegate = self
         parser.shouldProcessNamespaces = true
         guard parser.parse() else {
-            throw UniFileError.operationFailed("无法解析 WebDAV 目录")
+            throw UniFileError.operationFailed(L10n.t("error.webdavParse"))
         }
         return entries
     }

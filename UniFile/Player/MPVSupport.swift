@@ -30,4 +30,5 @@ enum MPVProperty {
     static let pause = "pause"
     static let timePos = "time-pos"
     static let duration = "duration"
+    static let speed = "speed"
 }

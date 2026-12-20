@@ -12,12 +12,12 @@ enum UniFileError: Error, LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .authExpired:
-            return "登录已失效"
+            return L10n.t("error.authExpired")
         case .network(let message), .notSupported(let message), .pathNotFound(let message),
              .invalidConnection(let message), .operationFailed(let message):
             return message
         case .cancelled:
-            return "已取消"
+            return L10n.t("error.cancelled")
         }
     }
 }

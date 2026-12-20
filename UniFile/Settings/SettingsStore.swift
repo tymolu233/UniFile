@@ -16,10 +16,14 @@ final class SettingsStore: ObservableObject {
     @Published var playerEngine: PlayerEnginePreference {
         didSet { persist() }
     }
+    @Published var lastTab: Int {
+        didSet { persist() }
+    }
 
     private let defaults: UserDefaults
     private let listingKey = "unifile.listing"
     private let engineKey = "unifile.playerEngine"
+    private let tabKey = "unifile.lastTab"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -35,6 +39,7 @@ final class SettingsStore: ObservableObject {
         } else {
             playerEngine = .auto
         }
+        lastTab = defaults.object(forKey: tabKey) as? Int ?? 0
     }
 
     private func persist() {
@@ -42,5 +47,6 @@ final class SettingsStore: ObservableObject {
             defaults.set(data, forKey: listingKey)
         }
         defaults.set(playerEngine.rawValue, forKey: engineKey)
+        defaults.set(lastTab, forKey: tabKey)
     }
 }

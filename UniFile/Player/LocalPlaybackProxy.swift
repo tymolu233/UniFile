@@ -45,7 +45,7 @@ final class LocalPlaybackProxy: @unchecked Sendable {
         let token = UUID().uuidString
         store(token: token, source: Source(volume: volume, directory: directory, item: item, size: size))
         guard port != 0, let url = URL(string: "http://127.0.0.1:\(port)/play/\(token)/\(item.name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? item.name)") else {
-            throw UniFileError.operationFailed("无法创建本地播放地址")
+            throw UniFileError.operationFailed(L10n.t("error.proxyURL"))
         }
         return url
     }
@@ -56,7 +56,7 @@ final class LocalPlaybackProxy: @unchecked Sendable {
             try await Task.sleep(nanoseconds: 10_000_000)
         }
         if port == 0 {
-            throw UniFileError.operationFailed("本地播放服务未能启动")
+            throw UniFileError.operationFailed(L10n.t("error.proxyStart"))
         }
     }
 
