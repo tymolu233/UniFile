@@ -55,7 +55,12 @@ final class AppModel: ObservableObject {
             if let local = volume as? LocalVolume {
                 url = try local.fileURL(path: directory, item: item)
             } else {
-                let size = item.size ?? (try await volume.metadata(path: directory, item: item).size) ?? 0
+                let size: Int64
+                if let knownSize = item.size {
+                    size = knownSize
+                } else {
+                    size = try await volume.metadata(path: directory, item: item).size ?? 0
+                }
                 url = try proxy.register(volume: volume, directory: directory, item: item, size: size)
             }
             playback = PlaybackSession(
