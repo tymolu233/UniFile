@@ -46,7 +46,32 @@ jobs:
       - name: Package IPA
         run: |
           APP="build/Build/Products/Release-iphoneos/UniFile.app"
+          PRODUCTS="build/Build/Products/Release-iphoneos"
           test -d "$APP"
+          mkdir -p "$APP/Frameworks"
+          if [[ -d "$PRODUCTS/PackageFrameworks" ]]; then
+            find "$PRODUCTS/PackageFrameworks" -maxdepth 1 -name '*.framework' -exec cp -R {} "$APP/Frameworks/" \;
+          fi
+          python3 - <<'PY'
+          import pathlib, shutil
+          app = pathlib.Path("build/Build/Products/Release-iphoneos/UniFile.app")
+          frameworks = app / "Frameworks"
+          amsmb2 = frameworks / "AMSMB2.framework" / "AMSMB2"
+          if not amsmb2.is_file() or amsmb2.stat().st_size < 100_000:
+              raise SystemExit(f"AMSMB2.framework is missing or too small: {amsmb2}")
+          exe = app / "UniFile"
+          data = exe.read_bytes()
+          if b"mpv_create" not in data:
+              raise SystemExit("UniFile binary is missing statically linked mpv")
+          if frameworks.is_dir():
+              for framework in list(frameworks.glob("*.framework")):
+                  binary = framework / framework.stem
+                  if framework.name == "AMSMB2.framework":
+                      continue
+                  if binary.is_file() and binary.stat().st_size < 65_536:
+                      shutil.rmtree(framework)
+          print("embedded", amsmb2, amsmb2.stat().st_size)
+          PY
           VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")
           BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")
           mkdir -p dist/Payload
