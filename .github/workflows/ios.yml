@@ -34,6 +34,7 @@ jobs:
             -scheme UniFile \
             -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.5' \
             -only-testing:UniFileTests \
+            -only-testing:UniFileUITests \
             CODE_SIGNING_ALLOWED=NO \
             | tee xcodebuild-test.log
 

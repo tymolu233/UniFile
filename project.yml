@@ -52,6 +52,7 @@ targets:
     scheme:
       testTargets:
         - UniFileTests
+        - UniFileUITests
   UniFileTests:
     type: bundle.unit-test
     platform: iOS
@@ -66,3 +67,16 @@ targets:
         CODE_SIGNING_ALLOWED: NO
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/UniFile.app/UniFile"
         BUNDLE_LOADER: "$(TEST_HOST)"
+  UniFileUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UniFileUITests
+    dependencies:
+      - target: UniFile
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tymolu233.unifile.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
+        TEST_TARGET_NAME: UniFile
