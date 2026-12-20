@@ -11,6 +11,9 @@ struct PlayerScreen: View {
     @State private var timeObserver: Any?
     @StateObject private var mpvState = MPVPlaybackState()
     @State private var speed: Double = 1
+    @State private var playbackError: String?
+    @State private var avTracks: [AudioTrack] = []
+    @State private var selectedAVTrack: Int?
 
     private let speeds: [Double] = [0.5, 1, 1.25, 1.5, 2]
 
@@ -57,10 +60,36 @@ struct PlayerScreen: View {
                         .background(.ultraThinMaterial)
                         .clipShape(Capsule())
                 }
+
+                if !audioTracks.isEmpty {
+                    Menu {
+                        ForEach(audioTracks) { track in
+                            Button(track.title) { selectAudioTrack(track.id) }
+                        }
+                    } label: {
+                        Text(L10n.t("player.audioTrack"))
+                            .padding()
+                            .background(.ultraThinMaterial)
+                            .clipShape(Capsule())
+                    }
+                }
             }
             .padding()
+
+            if let message = playbackError ?? mpvState.errorMessage {
+                Text(message)
+                    .padding()
+                    .background(.ultraThinMaterial)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+            }
         }
         .onAppear(perform: activateAudioSession)
+    }
+
+    private var audioTracks: [AudioTrack] {
+        session.backend == .avPlayer ? avTracks : mpvState.tracks
     }
 
     private var mpvControls: some View {
@@ -106,6 +135,11 @@ struct PlayerScreen: View {
                 while item.status == .unknown {
                     try? await Task.sleep(nanoseconds: 50_000_000)
                 }
+                if item.status == .failed {
+                    playbackError = item.error?.localizedDescription ?? L10n.t("error.avPlayback")
+                    return
+                }
+                loadAVTracks(from: item)
             }
             if session.startPosition > 0 {
                 await avPlayer.seek(to: CMTime(seconds: session.startPosition, preferredTimescale: 600))
@@ -113,6 +147,32 @@ struct PlayerScreen: View {
             avPlayer.play()
             avPlayer.rate = Float(speed)
         }
+    }
+
+    private func loadAVTracks(from item: AVPlayerItem) {
+        guard let group = item.asset.mediaSelectionGroup(forMediaCharacteristic: .audible) else {
+            avTracks = []
+            return
+        }
+        avTracks = group.options.enumerated().map { index, option in
+            AudioTrack(id: index, title: option.displayName)
+        }
+        if let selected = item.currentMediaSelection.selectedMediaOption(in: group),
+           let index = group.options.firstIndex(of: selected) {
+            selectedAVTrack = index
+        }
+    }
+
+    private func selectAudioTrack(_ id: Int) {
+        if session.backend == .mpv {
+            mpvState.selectTrack(id)
+            return
+        }
+        guard let item = player?.currentItem,
+              let group = item.asset.mediaSelectionGroup(forMediaCharacteristic: .audible),
+              group.options.indices.contains(id) else { return }
+        item.select(group.options[id], in: group)
+        selectedAVTrack = id
     }
 
     private func stopAVPlayer() {

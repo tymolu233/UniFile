@@ -32,6 +32,7 @@
 "player.close" = "Close";
 "player.play" = "Play";
 "player.pause" = "Pause";
+"player.audioTrack" = "Audio Track";
 "settings.ascending" = "Ascending";
 "settings.foldersFirst" = "Folders First";
 "connection.displayName" = "Display Name";
@@ -90,6 +91,9 @@
 "error.emptyDownload" = "The download was empty";
 "error.proxyURL" = "Unable to create a local playback URL";
 "error.proxyStart" = "The local playback service failed to start";
+"error.mpvStart" = "The MPV player failed to start";
+"error.mpvPlayback" = "MPV could not play this file";
+"error.avPlayback" = "The system player could not play this file";
 "empty.folder" = "This folder is empty";
 "empty.search" = "No matching files";
 "browser.remaining" = "%@ available";

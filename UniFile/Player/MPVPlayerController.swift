@@ -3,9 +3,15 @@ import Libmpv
 import SwiftUI
 import UIKit
 
+struct AudioTrack: Identifiable, Hashable {
+    let id: Int
+    let title: String
+}
+
 protocol MPVPlayerControllerDelegate: AnyObject {
     func mpvPlayer(_ player: MPVPlayerController, didUpdateTime time: Double, duration: Double)
     func mpvPlayerDidFinish(_ player: MPVPlayerController)
+    func mpvPlayer(_ player: MPVPlayerController, didFail message: String)
 }
 
 final class MPVPlayerController: UIViewController {
@@ -62,6 +68,23 @@ final class MPVPlayerController: UIViewController {
         setDouble(MPVProperty.speed, speed)
     }
 
+    func audioTracks() -> [AudioTrack] {
+        let count = getInt("track-list/count")
+        guard count > 0 else { return [] }
+        return (0..<count).compactMap { index in
+            guard getString("track-list/\(index)/type") == "audio" else { return nil }
+            let id = getInt("track-list/\(index)/id")
+            let title = getString("track-list/\(index)/title")
+            let lang = getString("track-list/\(index)/lang")
+            let label = [title, lang].filter { !$0.isEmpty }.joined(separator: " · ")
+            return AudioTrack(id: id, title: label.isEmpty ? "Audio \(id)" : label)
+        }
+    }
+
+    func selectAudioTrack(_ id: Int) {
+        setInt(MPVProperty.aid, id)
+    }
+
     func togglePause() {
         setFlag(MPVProperty.pause, !getFlag(MPVProperty.pause))
     }
@@ -76,7 +99,10 @@ final class MPVPlayerController: UIViewController {
 
     private func setupMpv() {
         mpv = mpv_create()
-        guard mpv != nil else { return }
+        guard mpv != nil else {
+            playbackDelegate?.mpvPlayer(self, didFail: L10n.t("error.mpvStart"))
+            return
+        }
         checkError(mpv_request_log_messages(mpv, "warn"))
         var wid = Int64(Int(bitPattern: Unmanaged.passUnretained(metalLayer).toOpaque()))
         checkError(mpv_set_option(mpv, "wid", MPV_FORMAT_INT64, &wid))
@@ -85,7 +111,11 @@ final class MPVPlayerController: UIViewController {
         checkError(mpv_set_option_string(mpv, "gpu-context", "moltenvk"))
         checkError(mpv_set_option_string(mpv, "hwdec", "videotoolbox"))
         checkError(mpv_set_option_string(mpv, "video-rotate", "no"))
-        checkError(mpv_initialize(mpv))
+        let initialized = mpv_initialize(mpv)
+        if initialized < 0 {
+            playbackDelegate?.mpvPlayer(self, didFail: L10n.t("error.mpvStart"))
+            return
+        }
         mpv_set_wakeup_callback(mpv, { ctx in
             guard let ctx else { return }
             let player = Unmanaged<MPVPlayerController>.fromOpaque(ctx).takeUnretainedValue()
@@ -124,8 +154,17 @@ final class MPVPlayerController: UIViewController {
                 guard let event = mpv_wait_event(mpv, 0) else { break }
                 if event.pointee.event_id == MPV_EVENT_NONE { break }
                 if event.pointee.event_id == MPV_EVENT_END_FILE {
+                    var failed = false
+                    if let data = event.pointee.data {
+                        let end = data.assumingMemoryBound(to: mpv_event_end_file.self)
+                        failed = end.pointee.reason == MPV_END_FILE_REASON_ERROR
+                    }
                     DispatchQueue.main.async {
-                        self.playbackDelegate?.mpvPlayerDidFinish(self)
+                        if failed {
+                            self.playbackDelegate?.mpvPlayer(self, didFail: L10n.t("error.mpvPlayback"))
+                        } else {
+                            self.playbackDelegate?.mpvPlayerDidFinish(self)
+                        }
                     }
                 }
                 if event.pointee.event_id == MPV_EVENT_SHUTDOWN {
@@ -135,6 +174,27 @@ final class MPVPlayerController: UIViewController {
                 }
             }
         }
+    }
+
+    private func getInt(_ name: String) -> Int {
+        guard mpv != nil else { return 0 }
+        var data = Int64()
+        mpv_get_property(mpv, name, MPV_FORMAT_INT64, &data)
+        return Int(data)
+    }
+
+    private func getString(_ name: String) -> String {
+        guard mpv != nil else { return "" }
+        var data: UnsafeMutablePointer<CChar>?
+        guard mpv_get_property(mpv, name, MPV_FORMAT_STRING, &data) >= 0, let data else { return "" }
+        defer { mpv_free(data) }
+        return String(cString: data)
+    }
+
+    private func setInt(_ name: String, _ value: Int) {
+        guard mpv != nil else { return }
+        var data = Int64(value)
+        mpv_set_property(mpv, name, MPV_FORMAT_INT64, &data)
     }
 
     private func getDouble(_ name: String) -> Double {
@@ -174,6 +234,8 @@ final class MPVPlaybackState: ObservableObject {
     @Published var duration: Double = 0
     @Published var paused = false
     @Published var speed: Double = 1
+    @Published var tracks: [AudioTrack] = []
+    @Published var errorMessage: String?
     weak var controller: MPVPlayerController?
 
     func togglePause() {
@@ -189,6 +251,14 @@ final class MPVPlaybackState: ObservableObject {
     func setSpeed(_ value: Double) {
         speed = value
         controller?.setSpeed(value)
+    }
+
+    func refreshTracks() {
+        tracks = controller?.audioTracks() ?? []
+    }
+
+    func selectTrack(_ id: Int) {
+        controller?.selectAudioTrack(id)
     }
 }
 
@@ -227,9 +297,17 @@ struct MPVPlayerView: UIViewControllerRepresentable {
                 self.state.time = time
                 self.state.duration = duration
                 self.state.paused = player.isPaused
+                if self.state.tracks.isEmpty {
+                    self.state.refreshTracks()
+                }
             }
             onProgress(time, duration)
         }
         func mpvPlayerDidFinish(_ player: MPVPlayerController) {}
+        func mpvPlayer(_ player: MPVPlayerController, didFail message: String) {
+            DispatchQueue.main.async {
+                self.state.errorMessage = message
+            }
+        }
     }
 }

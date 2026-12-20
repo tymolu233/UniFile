@@ -32,6 +32,7 @@
 "player.close" = "关闭";
 "player.play" = "播放";
 "player.pause" = "暂停";
+"player.audioTrack" = "音轨";
 "settings.ascending" = "升序";
 "settings.foldersFirst" = "文件夹优先";
 "connection.displayName" = "显示名";
@@ -90,6 +91,9 @@
 "error.emptyDownload" = "下载内容为空";
 "error.proxyURL" = "无法创建本地播放地址";
 "error.proxyStart" = "本地播放服务未能启动";
+"error.mpvStart" = "MPV 播放器未能启动";
+"error.mpvPlayback" = "MPV 无法播放这个文件";
+"error.avPlayback" = "系统播放器无法播放这个文件";
 "empty.folder" = "此文件夹为空";
 "empty.search" = "没有匹配的文件";
 "browser.remaining" = "剩余空间 %@";

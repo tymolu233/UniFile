@@ -337,9 +337,17 @@ struct BrowserView: View {
     }
 
     private func applyVisibleItems() {
-        visibleItems = FileListing.apply(items, preferences: settings.listing, query: query)
-        pageSize = 200
-        displayedItems = Array(visibleItems.prefix(pageSize))
+        let snapshot = items
+        let preferences = settings.listing
+        let currentQuery = query
+        Task {
+            let listed = await Task.detached(priority: .userInitiated) {
+                FileListing.apply(snapshot, preferences: preferences, query: currentQuery)
+            }.value
+            visibleItems = listed
+            pageSize = 200
+            displayedItems = Array(listed.prefix(pageSize))
+        }
     }
 
     private func loadMoreIfNeeded(_ item: FileItem) {
