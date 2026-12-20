@@ -1,5 +1,6 @@
 import Foundation
 import Libmpv
+import SwiftUI
 import UIKit
 
 protocol MPVPlayerControllerDelegate: AnyObject {
