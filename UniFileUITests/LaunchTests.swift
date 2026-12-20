@@ -8,12 +8,14 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(tab(app, zh: "文件", en: "Files").waitForExistence(timeout: 8))
         XCTAssertTrue(tab(app, zh: "媒体库", en: "Library").exists)
         XCTAssertTrue(tab(app, zh: "设置", en: "Settings").exists)
+        openFiles(app)
         XCTAssertTrue(text(app, zh: "本机文档", en: "On My Device").waitForExistence(timeout: 5))
     }
 
     func testOpenLocalDocumentsAndSettings() {
         let app = XCUIApplication()
         app.launch()
+        openFiles(app)
 
         let local = text(app, zh: "本机文档", en: "On My Device")
         XCTAssertTrue(local.waitForExistence(timeout: 8))
@@ -29,6 +31,7 @@ final class LaunchTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments.append("-UITestSeedDocuments")
         app.launch()
+        openFiles(app)
 
         let local = text(app, zh: "本机文档", en: "On My Device")
         XCTAssertTrue(local.waitForExistence(timeout: 8))
@@ -45,6 +48,12 @@ final class LaunchTests: XCTestCase {
         clip.tap()
         XCTAssertTrue(button(app, zh: "关闭", en: "Close").waitForExistence(timeout: 8))
         button(app, zh: "关闭", en: "Close").tap()
+    }
+
+    private func openFiles(_ app: XCUIApplication) {
+        let files = tab(app, zh: "文件", en: "Files")
+        XCTAssertTrue(files.waitForExistence(timeout: 8))
+        files.tap()
     }
 
     private func tab(_ app: XCUIApplication, zh: String, en: String) -> XCUIElement {
