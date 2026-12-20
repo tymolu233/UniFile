@@ -52,8 +52,8 @@ final class AppModel: ObservableObject {
             let recordID = PlaybackHistoryStore.makeID(locationId: connection.id, path: directory, item: item)
             let start = (try? history.record(id: recordID)?.positionSec) ?? 0
             let url: URL
-            if let local = volume as? LocalVolume {
-                url = try local.fileURL(path: directory, item: item)
+            if let localURL = volume.localFileURL(path: directory, item: item) {
+                url = localURL
             } else {
                 let size: Int64
                 if let knownSize = item.size {

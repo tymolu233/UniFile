@@ -63,7 +63,30 @@ final class WebDAVVolume: NSObject, VolumeProtocol, URLSessionDelegate, @uncheck
     }
 
     func metadata(path: VirtualPath, item: FileItem) async throws -> FileMetadata {
-        FileMetadata(size: item.size, modifiedAt: item.modifiedAt, createdAt: item.createdAt, isDirectory: item.isDirectory)
+        var request = try makeRequest(path: childPath(of: path, item: item), method: "PROPFIND")
+        request.setValue("0", forHTTPHeaderField: "Depth")
+        request.setValue("application/xml; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data("""
+        <?xml version="1.0" encoding="utf-8"?>
+        <d:propfind xmlns:d="DAV:">
+          <d:prop>
+            <d:resourcetype/>
+            <d:getcontentlength/>
+            <d:getlastmodified/>
+            <d:creationdate/>
+          </d:prop>
+        </d:propfind>
+        """.utf8)
+        let (data, response) = try await session.data(for: request)
+        try throwIfNeeded(response)
+        let parsed = try WebDAVParser().parse(data)
+        let match = parsed.first { $0.name == item.name } ?? parsed.first
+        return FileMetadata(
+            size: match?.size ?? item.size,
+            modifiedAt: match?.modifiedAt ?? item.modifiedAt,
+            createdAt: match?.createdAt ?? item.createdAt,
+            isDirectory: match?.isDirectory ?? item.isDirectory
+        )
     }
 
     func read(path: VirtualPath, item: FileItem, range: ByteRange?) async throws -> Data {

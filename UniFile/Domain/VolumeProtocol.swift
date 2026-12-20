@@ -23,10 +23,15 @@ protocol VolumeProtocol: Sendable {
     func copy(from: VirtualPath, to: VirtualPath, items: [FileItem]) async throws
     func upload(path: VirtualPath, localURL: URL) async throws
     func download(path: VirtualPath, item: FileItem, to localURL: URL) async throws
+    func localFileURL(path: VirtualPath, item: FileItem) -> URL?
+    func localDirectoryURL(path: VirtualPath) -> URL?
 }
 
 extension VolumeProtocol {
     func childPath(of path: VirtualPath, item: FileItem) -> VirtualPath {
         path.appending(item.name)
     }
+
+    func localFileURL(path: VirtualPath, item: FileItem) -> URL? { nil }
+    func localDirectoryURL(path: VirtualPath) -> URL? { nil }
 }

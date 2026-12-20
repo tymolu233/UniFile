@@ -46,6 +46,18 @@ final class LocalVolumeTests: XCTestCase {
         XCTAssertEqual(copied, "pic")
     }
 
+    func testMoveFileToAnotherFolder() async throws {
+        try await volume.createDirectory(path: path, name: "Inbox")
+        try await volume.createDirectory(path: path, name: "Archive")
+        try "note".write(to: root.appendingPathComponent("Inbox/todo.txt"), atomically: true, encoding: .utf8)
+        let item = FileItem(id: "todo.txt", name: "todo.txt", kind: .file)
+        try await volume.move(from: path.appending("Inbox"), to: path.appending("Archive"), items: [item])
+        let inbox = try await volume.list(path: path.appending("Inbox"))
+        let archive = try await volume.list(path: path.appending("Archive"))
+        XCTAssertTrue(inbox.isEmpty)
+        XCTAssertEqual(archive.map(\.name), ["todo.txt"])
+    }
+
     func testReadRangeReturnsRequestedBytes() async throws {
         try Data("abcdef".utf8).write(to: root.appendingPathComponent("letters.txt"))
         let item = FileItem(id: "letters.txt", name: "letters.txt", kind: .file, size: 6)

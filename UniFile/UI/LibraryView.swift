@@ -25,6 +25,7 @@ struct LibraryView: View {
             }
             .navigationTitle(L10n.t("tab.library"))
             .onAppear(perform: reload)
+            .onChange(of: model.playback?.id) { _ in reload() }
         }
         .navigationViewStyle(.stack)
     }

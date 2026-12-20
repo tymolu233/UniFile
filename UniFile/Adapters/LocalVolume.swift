@@ -120,6 +120,14 @@ final class LocalVolume: VolumeProtocol, @unchecked Sendable {
         try resolve(childPath(of: path, item: item))
     }
 
+    func localFileURL(path: VirtualPath, item: FileItem) -> URL? {
+        try? fileURL(path: path, item: item)
+    }
+
+    func localDirectoryURL(path: VirtualPath) -> URL? {
+        try? resolve(path)
+    }
+
     private func resolve(_ path: VirtualPath) throws -> URL {
         var url = rootURL
         for component in path.components {

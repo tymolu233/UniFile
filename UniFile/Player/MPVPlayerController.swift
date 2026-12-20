@@ -64,6 +64,11 @@ final class MPVPlayerController: UIViewController {
 
     var currentTime: Double { getDouble(MPVProperty.timePos) }
     var duration: Double { getDouble(MPVProperty.duration) }
+    var isPaused: Bool { getFlag(MPVProperty.pause) }
+
+    func setPaused(_ paused: Bool) {
+        setFlag(MPVProperty.pause, paused)
+    }
 
     private func setupMpv() {
         mpv = mpv_create()
@@ -160,9 +165,27 @@ final class MPVPlayerController: UIViewController {
     }
 }
 
+final class MPVPlaybackState: ObservableObject {
+    @Published var time: Double = 0
+    @Published var duration: Double = 0
+    @Published var paused = false
+    weak var controller: MPVPlayerController?
+
+    func togglePause() {
+        controller?.togglePause()
+        paused = controller?.isPaused ?? paused
+    }
+
+    func seek(to seconds: Double) {
+        controller?.seek(to: seconds)
+        time = seconds
+    }
+}
+
 struct MPVPlayerView: UIViewControllerRepresentable {
     let url: URL
     let startPosition: Double
+    let state: MPVPlaybackState
     let onProgress: (Double, Double) -> Void
 
     func makeUIViewController(context: Context) -> MPVPlayerController {
@@ -170,21 +193,31 @@ struct MPVPlayerView: UIViewControllerRepresentable {
         controller.playbackDelegate = context.coordinator
         controller.startPosition = startPosition
         controller.play(url: url)
+        state.controller = controller
         return controller
     }
 
-    func updateUIViewController(_ uiViewController: MPVPlayerController, context: Context) {}
+    func updateUIViewController(_ uiViewController: MPVPlayerController, context: Context) {
+        state.controller = uiViewController
+    }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(onProgress: onProgress)
+        Coordinator(state: state, onProgress: onProgress)
     }
 
     final class Coordinator: MPVPlayerControllerDelegate {
+        let state: MPVPlaybackState
         let onProgress: (Double, Double) -> Void
-        init(onProgress: @escaping (Double, Double) -> Void) {
+        init(state: MPVPlaybackState, onProgress: @escaping (Double, Double) -> Void) {
+            self.state = state
             self.onProgress = onProgress
         }
         func mpvPlayer(_ player: MPVPlayerController, didUpdateTime time: Double, duration: Double) {
+            DispatchQueue.main.async {
+                self.state.time = time
+                self.state.duration = duration
+                self.state.paused = player.isPaused
+            }
             onProgress(time, duration)
         }
         func mpvPlayerDidFinish(_ player: MPVPlayerController) {}

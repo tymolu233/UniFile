@@ -67,13 +67,13 @@ final class WebDAVParser: NSObject, XMLParserDelegate {
             currentCreated = ISO8601DateFormatter().date(from: value)
         case "response":
             insideResponse = false
-            let hrefName = URL(string: currentHref)?.lastPathComponent ?? (currentHref as NSString).lastPathComponent
-            let display = currentName.isEmpty ? hrefName : currentName
-            if !display.isEmpty {
+            let hrefName = (URL(string: currentHref)?.lastPathComponent ?? (currentHref as NSString).lastPathComponent)
+                .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            if !hrefName.isEmpty {
                 entries.append(
                     WebDAVEntry(
                         href: currentHref,
-                        name: display.trimmingCharacters(in: CharacterSet(charactersIn: "/")),
+                        name: hrefName,
                         isDirectory: currentIsDirectory,
                         size: currentSize,
                         modifiedAt: currentModified,

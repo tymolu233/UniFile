@@ -13,6 +13,7 @@ final class LocalPlaybackProxy: @unchecked Sendable {
     private var sources: [String: Source] = [:]
     private let lock = NSLock()
     private(set) var port: UInt16 = 0
+    private let chunkSize: Int64 = 256 * 1024
 
     func start() async throws {
         if listener != nil, port != 0 { return }
@@ -69,26 +70,41 @@ final class LocalPlaybackProxy: @unchecked Sendable {
                 return
             }
             Task {
-                let response = await self.respond(to: request)
-                connection.send(content: response, completion: .contentProcessed { _ in
-                    connection.cancel()
-                })
+                await self.serve(connection, request: request)
             }
         }
     }
 
-    private func respond(to request: String) async -> Data {
+    private func serve(_ connection: NWConnection, request: String) async {
         let lines = request.split(separator: "\r\n", omittingEmptySubsequences: false).map(String.init)
-        guard let requestLine = lines.first else { return httpError(400) }
+        guard let requestLine = lines.first else {
+            await send(connection, data: httpError(400), close: true)
+            return
+        }
         let parts = requestLine.split(separator: " ")
-        guard parts.count >= 2 else { return httpError(400) }
+        guard parts.count >= 2 else {
+            await send(connection, data: httpError(400), close: true)
+            return
+        }
         let method = String(parts[0])
         let path = String(parts[1])
         let token = path.split(separator: "/").dropFirst().first.map(String.init) ?? ""
         lock.lock()
-        let source = sources[token]
+        var source = sources[token]
         lock.unlock()
-        guard let source else { return httpError(404) }
+        guard var source else {
+            await send(connection, data: httpError(404), close: true)
+            return
+        }
+
+        if source.size <= 0 {
+            if let fetched = try? await source.volume.metadata(path: source.directory, item: source.item).size {
+                source.size = fetched
+                lock.lock()
+                sources[token] = source
+                lock.unlock()
+            }
+        }
 
         var rangeHeader: String?
         for line in lines {
@@ -99,28 +115,71 @@ final class LocalPlaybackProxy: @unchecked Sendable {
 
         do {
             if method == "HEAD" {
-                return headers(status: "200 OK", length: source.size, range: nil, total: source.size, contentType: mime(for: source.item))
+                await send(
+                    connection,
+                    data: headers(status: "200 OK", length: max(source.size, 0), range: nil, total: max(source.size, 0), contentType: mime(for: source.item)),
+                    close: true
+                )
+                return
             }
+
             let range = parseRange(rangeHeader, size: source.size)
-            let data = try await source.volume.read(path: source.directory, item: source.item, range: range)
-            if let range {
-                let end = range.endInclusive ?? (source.size - 1)
-                var response = headers(
+            let start = range?.start ?? 0
+            let end: Int64
+            if let requestedEnd = range?.endInclusive {
+                end = source.size > 0 ? min(requestedEnd, source.size - 1) : requestedEnd
+            } else if source.size > 0 {
+                end = source.size - 1
+            } else {
+                end = -1
+            }
+
+            if source.size > 0, start >= source.size {
+                await send(connection, data: httpError(416), close: true)
+                return
+            }
+
+            let length = end >= start ? (end - start + 1) : 0
+            let header: Data
+            if range != nil {
+                header = headers(
                     status: "206 Partial Content",
-                    length: Int64(data.count),
-                    range: (range.start, end),
-                    total: source.size,
+                    length: length,
+                    range: (start, max(end, start)),
+                    total: max(source.size, length),
                     contentType: mime(for: source.item)
                 )
-                response.append(data)
-                return response
             } else {
-                var response = headers(status: "200 OK", length: Int64(data.count), range: nil, total: source.size, contentType: mime(for: source.item))
-                response.append(data)
-                return response
+                header = headers(status: "200 OK", length: length, range: nil, total: max(source.size, length), contentType: mime(for: source.item))
             }
+            await send(connection, data: header, close: false)
+
+            var offset = start
+            while offset <= end {
+                let chunkEnd = min(offset + chunkSize - 1, end)
+                let data = try await source.volume.read(
+                    path: source.directory,
+                    item: source.item,
+                    range: ByteRange(start: offset, endInclusive: chunkEnd)
+                )
+                if data.isEmpty { break }
+                await send(connection, data: data, close: false)
+                offset += Int64(data.count)
+            }
+            connection.cancel()
         } catch {
-            return httpError(500)
+            await send(connection, data: httpError(500), close: true)
+        }
+    }
+
+    private func send(_ connection: NWConnection, data: Data, close: Bool) async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            connection.send(content: data, completion: .contentProcessed { _ in
+                if close {
+                    connection.cancel()
+                }
+                continuation.resume()
+            })
         }
     }
 
@@ -128,6 +187,10 @@ final class LocalPlaybackProxy: @unchecked Sendable {
         guard let header, header.hasPrefix("bytes=") else { return nil }
         let spec = header.dropFirst(6)
         let parts = spec.split(separator: "-", omittingEmptySubsequences: false)
+        if parts.count > 1, parts[0].isEmpty, let suffix = Int64(parts[1]), size > 0 {
+            let start = max(size - suffix, 0)
+            return ByteRange(start: start, endInclusive: size - 1)
+        }
         let start = Int64(parts.first ?? "0") ?? 0
         let end: Int64?
         if parts.count > 1, let value = Int64(parts[1]) {
