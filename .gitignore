@@ -8,6 +8,9 @@ scripts/
 # Xcode / Swift
 DerivedData/
 build/
+UniFile.xcodeproj/
+xcodebuild-test.log
+
 *.xcuserstate
 *.xccheckout
 *.moved-aside

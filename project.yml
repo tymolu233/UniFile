@@ -1,0 +1,66 @@
+name: UniFile
+options:
+  bundleIdPrefix: com.tymolu233
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+  developmentLanguage: zh-Hans
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_TESTABILITY: YES
+packages:
+  MPVKit:
+    url: https://github.com/mpvkit/MPVKit.git
+    exactVersion: 1.1.1
+  AMSMB2:
+    url: https://github.com/amosavian/AMSMB2.git
+    from: 4.0.3
+  ZIPFoundation:
+    url: https://github.com/weichsel/ZIPFoundation.git
+    from: 0.9.21
+targets:
+  UniFile:
+    type: application
+    platform: iOS
+    sources:
+      - path: UniFile
+        excludes:
+          - Info.plist
+          - Resources
+    resources:
+      - path: UniFile/Resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tymolu233.unifile
+        PRODUCT_NAME: UniFile
+        INFOPLIST_FILE: UniFile/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGN_IDENTITY: ""
+        SUPPORTS_MACCATALYST: NO
+    dependencies:
+      - package: MPVKit
+        product: MPVKit
+      - package: AMSMB2
+        product: AMSMB2
+      - package: ZIPFoundation
+        product: ZIPFoundation
+    scheme:
+      testTargets:
+        - UniFileTests
+  UniFileTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: UniFileTests
+    dependencies:
+      - target: UniFile
+    hostApplication: UniFile
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tymolu233.unifile.tests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO

@@ -1,0 +1,103 @@
+import XCTest
+@testable import UniFile
+
+final class StubURLProtocol: URLProtocol {
+    static var handler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        do {
+            guard let handler = Self.handler else { throw URLError(.badServerResponse) }
+            let (response, data) = try handler(request)
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: data)
+            client?.urlProtocolDidFinishLoading(self)
+        } catch {
+            client?.urlProtocol(self, didFailWithError: error)
+        }
+    }
+
+    override func stopLoading() {}
+}
+
+final class WebDAVVolumeTests: XCTestCase {
+    override func tearDown() {
+        StubURLProtocol.handler = nil
+        super.tearDown()
+    }
+
+    func testListParsesPropfindAndSkipsCurrentDirectory() async throws {
+        let xml = """
+        <?xml version="1.0"?>
+        <d:multistatus xmlns:d="DAV:">
+          <d:response>
+            <d:href>/dav/</d:href>
+            <d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat>
+          </d:response>
+          <d:response>
+            <d:href>/dav/Movies/</d:href>
+            <d:propstat><d:prop>
+              <d:displayname>Movies</d:displayname>
+              <d:resourcetype><d:collection/></d:resourcetype>
+            </d:prop></d:propstat>
+          </d:response>
+          <d:response>
+            <d:href>/dav/readme.txt</d:href>
+            <d:propstat><d:prop>
+              <d:displayname>readme.txt</d:displayname>
+              <d:getcontentlength>12</d:getcontentlength>
+              <d:resourcetype/>
+            </d:prop></d:propstat>
+          </d:response>
+        </d:multistatus>
+        """
+        StubURLProtocol.handler = { request in
+            XCTAssertEqual(request.httpMethod, "PROPFIND")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Depth"), "1")
+            let response = HTTPURLResponse(url: request.url!, statusCode: 207, httpVersion: nil, headerFields: nil)!
+            return (response, Data(xml.utf8))
+        }
+
+        let volume = makeVolume()
+        let items = try await volume.list(path: VirtualPath(locationId: volume.locationId))
+        XCTAssertEqual(Set(items.map(\.name)), Set(["Movies", "readme.txt"]))
+        XCTAssertEqual(items.first { $0.name == "Movies" }?.kind, .directory)
+        XCTAssertEqual(items.first { $0.name == "readme.txt" }?.size, 12)
+    }
+
+    func testRangeReadSendsRangeHeader() async throws {
+        StubURLProtocol.handler = { request in
+            XCTAssertEqual(request.httpMethod, "GET")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Range"), "bytes=2-4")
+            let response = HTTPURLResponse(url: request.url!, statusCode: 206, httpVersion: nil, headerFields: nil)!
+            return (response, Data("cde".utf8))
+        }
+        let volume = makeVolume()
+        let item = FileItem(id: "letters.txt", name: "letters.txt", kind: .file)
+        let data = try await volume.read(
+            path: VirtualPath(locationId: volume.locationId),
+            item: item,
+            range: ByteRange(start: 2, endInclusive: 4)
+        )
+        XCTAssertEqual(String(data: data, encoding: .utf8), "cde")
+    }
+
+    private func makeVolume() -> WebDAVVolume {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubURLProtocol.self]
+        let session = URLSession(configuration: config)
+        let connection = Connection(
+            id: UUID(),
+            displayName: "NAS",
+            kind: .webdav,
+            credentialRef: "conn.test",
+            metadata: .webdav(WebDAVMetadata(host: "nas.local", port: 5005, useTLS: false, path: "/dav", username: "user", allowInsecureTLS: false))
+        )
+        guard case .webdav(let metadata) = connection.metadata else {
+            fatalError("expected webdav")
+        }
+        return WebDAVVolume(connection: connection, metadata: metadata, password: "secret", session: session)
+    }
+}
