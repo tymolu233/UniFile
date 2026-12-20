@@ -35,17 +35,13 @@ final class LocalPlaybackProxy: @unchecked Sendable {
         listener?.cancel()
         listener = nil
         port = 0
-        lock.lock()
-        sources.removeAll()
-        lock.unlock()
+        clearSources()
     }
 
     func register(volume: VolumeProtocol, directory: VirtualPath, item: FileItem, size: Int64) async throws -> URL {
         try await start()
         let token = UUID().uuidString
-        lock.lock()
-        sources[token] = Source(volume: volume, directory: directory, item: item, size: size)
-        lock.unlock()
+        store(token: token, source: Source(volume: volume, directory: directory, item: item, size: size))
         guard port != 0, let url = URL(string: "http://127.0.0.1:\(port)/play/\(token)/\(item.name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? item.name)") else {
             throw UniFileError.operationFailed("无法创建本地播放地址")
         }
@@ -89,10 +85,7 @@ final class LocalPlaybackProxy: @unchecked Sendable {
         let method = String(parts[0])
         let path = String(parts[1])
         let token = path.split(separator: "/").dropFirst().first.map(String.init) ?? ""
-        lock.lock()
-        var source = sources[token]
-        lock.unlock()
-        guard var source else {
+        guard var source = source(for: token) else {
             await send(connection, data: httpError(404), close: true)
             return
         }
@@ -100,9 +93,7 @@ final class LocalPlaybackProxy: @unchecked Sendable {
         if source.size <= 0 {
             if let fetched = try? await source.volume.metadata(path: source.directory, item: source.item).size {
                 source.size = fetched
-                lock.lock()
-                sources[token] = source
-                lock.unlock()
+                store(token: token, source: source)
             }
         }
 
@@ -170,6 +161,24 @@ final class LocalPlaybackProxy: @unchecked Sendable {
         } catch {
             await send(connection, data: httpError(500), close: true)
         }
+    }
+
+    private func clearSources() {
+        lock.lock()
+        sources.removeAll()
+        lock.unlock()
+    }
+
+    private func store(token: String, source: Source) {
+        lock.lock()
+        sources[token] = source
+        lock.unlock()
+    }
+
+    private func source(for token: String) -> Source? {
+        lock.lock()
+        defer { lock.unlock() }
+        return sources[token]
     }
 
     private func send(_ connection: NWConnection, data: Data, close: Bool) async {

@@ -74,10 +74,12 @@ struct PlayerScreen: View {
         timeObserver = avPlayer.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 2, preferredTimescale: 600),
             queue: .main
-        ) { time in
+        ) { [weak model] time in
             let duration = avPlayer.currentItem?.duration.seconds ?? 0
             if time.seconds.isFinite {
-                model.saveProgress(session: session, position: time.seconds, duration: duration.isFinite ? duration : 0)
+                Task { @MainActor in
+                    model?.saveProgress(session: session, position: time.seconds, duration: duration.isFinite ? duration : 0)
+                }
             }
         }
         Task { @MainActor in

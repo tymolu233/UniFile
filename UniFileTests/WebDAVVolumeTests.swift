@@ -95,6 +95,28 @@ final class WebDAVVolumeTests: XCTestCase {
         XCTAssertEqual(items.first?.size, 99)
     }
 
+    func testCreateRenameAndDeleteUseWebDAVMethods() async throws {
+        var methods: [String] = []
+        StubURLProtocol.handler = { request in
+            methods.append(request.httpMethod ?? "")
+            let code: Int
+            switch request.httpMethod {
+            case "MKCOL": code = 201
+            case "MOVE": code = 201
+            case "DELETE": code = 204
+            default: code = 200
+            }
+            let response = HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: nil, headerFields: nil)!
+            return (response, Data())
+        }
+        let volume = makeVolume()
+        let path = VirtualPath(locationId: volume.locationId)
+        try await volume.createDirectory(path: path, name: "Inbox")
+        try await volume.rename(path: path, item: FileItem(id: "Inbox", name: "Inbox", kind: .directory), to: "Archive")
+        try await volume.delete(path: path, items: [FileItem(id: "Archive", name: "Archive", kind: .directory)])
+        XCTAssertEqual(methods, ["MKCOL", "MOVE", "DELETE"])
+    }
+
     func testRangeReadSendsRangeHeader() async throws {
         StubURLProtocol.handler = { request in
             XCTAssertEqual(request.httpMethod, "GET")

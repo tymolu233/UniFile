@@ -58,6 +58,14 @@ final class LocalVolumeTests: XCTestCase {
         XCTAssertEqual(archive.map(\.name), ["todo.txt"])
     }
 
+    func testListThousandFiles() async throws {
+        for index in 0..<1000 {
+            try Data("x".utf8).write(to: root.appendingPathComponent(String(format: "file-%04d.txt", index)))
+        }
+        let listed = try await volume.list(path: path)
+        XCTAssertEqual(listed.count, 1000)
+    }
+
     func testReadRangeReturnsRequestedBytes() async throws {
         try Data("abcdef".utf8).write(to: root.appendingPathComponent("letters.txt"))
         let item = FileItem(id: "letters.txt", name: "letters.txt", kind: .file, size: 6)

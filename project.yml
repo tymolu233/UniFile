@@ -30,8 +30,9 @@ targets:
         excludes:
           - Info.plist
           - Resources
-    resources:
       - path: UniFile/Resources
+        buildPhase: resources
+        type: group
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tymolu233.unifile
@@ -58,9 +59,10 @@ targets:
       - path: UniFileTests
     dependencies:
       - target: UniFile
-    hostApplication: UniFile
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tymolu233.unifile.tests
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGNING_ALLOWED: NO
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/UniFile.app/UniFile"
+        BUNDLE_LOADER: "$(TEST_HOST)"
