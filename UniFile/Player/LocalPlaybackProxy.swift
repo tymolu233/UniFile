@@ -14,8 +14,8 @@ final class LocalPlaybackProxy: @unchecked Sendable {
     private let lock = NSLock()
     private(set) var port: UInt16 = 0
 
-    func start() throws {
-        if listener != nil { return }
+    func start() async throws {
+        if listener != nil, port != 0 { return }
         let listener = try NWListener(using: .tcp, on: .any)
         listener.newConnectionHandler = { [weak self] connection in
             self?.handle(connection)
@@ -27,33 +27,37 @@ final class LocalPlaybackProxy: @unchecked Sendable {
         }
         listener.start(queue: .global(qos: .userInitiated))
         self.listener = listener
-        waitForPort()
+        try await waitForPort()
     }
 
     func stop() {
         listener?.cancel()
         listener = nil
+        port = 0
         lock.lock()
         sources.removeAll()
         lock.unlock()
     }
 
-    func register(volume: VolumeProtocol, directory: VirtualPath, item: FileItem, size: Int64) throws -> URL {
-        try start()
+    func register(volume: VolumeProtocol, directory: VirtualPath, item: FileItem, size: Int64) async throws -> URL {
+        try await start()
         let token = UUID().uuidString
         lock.lock()
         sources[token] = Source(volume: volume, directory: directory, item: item, size: size)
         lock.unlock()
-        guard let url = URL(string: "http://127.0.0.1:\(port)/play/\(token)/\(item.name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? item.name)") else {
+        guard port != 0, let url = URL(string: "http://127.0.0.1:\(port)/play/\(token)/\(item.name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? item.name)") else {
             throw UniFileError.operationFailed("无法创建本地播放地址")
         }
         return url
     }
 
-    private func waitForPort() {
+    private func waitForPort() async throws {
         let deadline = Date().addingTimeInterval(2)
         while port == 0 && Date() < deadline {
-            Thread.sleep(forTimeInterval: 0.01)
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        if port == 0 {
+            throw UniFileError.operationFailed("本地播放服务未能启动")
         }
     }
 

@@ -36,6 +36,16 @@ final class LocalVolumeTests: XCTestCase {
         XCTAssertTrue(afterDelete.isEmpty)
     }
 
+    func testCopyDirectoryRecursively() async throws {
+        try await volume.createDirectory(path: path, name: "Album")
+        try "pic".write(to: root.appendingPathComponent("Album/a.txt"), atomically: true, encoding: .utf8)
+        let album = FileItem(id: "Album", name: "Album", kind: .directory)
+        try await volume.createDirectory(path: path, name: "Backup")
+        try await volume.copy(from: path, to: path.appending("Backup"), items: [album])
+        let copied = try String(contentsOf: root.appendingPathComponent("Backup/Album/a.txt"), encoding: .utf8)
+        XCTAssertEqual(copied, "pic")
+    }
+
     func testReadRangeReturnsRequestedBytes() async throws {
         try Data("abcdef".utf8).write(to: root.appendingPathComponent("letters.txt"))
         let item = FileItem(id: "letters.txt", name: "letters.txt", kind: .file, size: 6)

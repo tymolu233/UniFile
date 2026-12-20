@@ -5,6 +5,7 @@ struct AddConnectionView: View {
     @Environment(\.dismiss) private var dismiss
 
     let kind: ConnectionKind
+    var existing: Connection? = nil
 
     @State private var displayName = ""
     @State private var host = ""
@@ -37,12 +38,14 @@ struct AddConnectionView: View {
                 }
                 TextField("用户名", text: $username)
                     .textInputAutocapitalization(.never)
-                SecureField("密码", text: $password)
+                SecureField(existing == nil ? "密码" : "密码（留空则保持不变）", text: $password)
                 if let errorMessage {
                     Text(errorMessage).foregroundColor(.red)
                 }
             }
-            .navigationTitle(kind == .webdav ? L10n.t("action.addWebDAV") : L10n.t("action.addSMB"))
+            .navigationTitle(existing == nil
+                             ? (kind == .webdav ? L10n.t("action.addWebDAV") : L10n.t("action.addSMB"))
+                             : "编辑连接")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L10n.t("action.cancel")) { dismiss() }
@@ -53,14 +56,39 @@ struct AddConnectionView: View {
             }
         }
         .navigationViewStyle(.stack)
-        .onAppear {
-            if port.isEmpty { port = useTLS ? "443" : "80" }
+        .onAppear(perform: populate)
+    }
+
+    private func populate() {
+        if port.isEmpty { port = useTLS ? "443" : "80" }
+        guard let existing else { return }
+        displayName = existing.displayName
+        password = (try? store.password(for: existing)) ?? ""
+        switch existing.metadata {
+        case .webdav(let metadata):
+            host = metadata.host
+            port = String(metadata.port)
+            path = metadata.path
+            username = metadata.username
+            useTLS = metadata.useTLS
+            allowInsecureTLS = metadata.allowInsecureTLS
+        case .smb(let metadata):
+            host = metadata.host
+            share = metadata.share
+            domain = metadata.domain
+            username = metadata.username
+        case .localDocuments:
+            break
         }
     }
 
     private func save() {
-        let id = UUID()
+        let id = existing?.id ?? UUID()
         let name = displayName.isEmpty ? host : displayName
+        var secret = password
+        if secret.isEmpty, let existing {
+            secret = (try? store.password(for: existing)) ?? ""
+        }
         do {
             if kind == .webdav {
                 let metadata = WebDAVMetadata(
@@ -72,11 +100,11 @@ struct AddConnectionView: View {
                     allowInsecureTLS: allowInsecureTLS
                 )
                 let connection = Connection(id: id, displayName: name, kind: .webdav, credentialRef: "conn.\(id.uuidString)", metadata: .webdav(metadata))
-                try store.save(connection, password: password)
+                try store.save(connection, password: secret)
             } else {
                 let metadata = SMBMetadata(host: host, share: share, domain: domain, username: username)
                 let connection = Connection(id: id, displayName: name, kind: .smb, credentialRef: "conn.\(id.uuidString)", metadata: .smb(metadata))
-                try store.save(connection, password: password)
+                try store.save(connection, password: secret)
             }
             dismiss()
         } catch {

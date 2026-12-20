@@ -4,7 +4,7 @@ struct FilesView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var store: ConnectionStore
     @State private var adding: ConnectionKind?
-    @State private var path: [Connection] = []
+    @State private var editing: Connection?
 
     var body: some View {
         NavigationView {
@@ -13,6 +13,12 @@ struct FilesView: View {
                     NavigationLink(destination: BrowserView(connection: connection, directory: VirtualPath(locationId: connection.id))) {
                         Label(connection.kind == .localDocuments ? L10n.t("location.local") : connection.displayName,
                               systemImage: icon(for: connection.kind))
+                    }
+                    .contextMenu {
+                        if connection.kind != .localDocuments {
+                            Button("编辑") { editing = connection }
+                            Button(L10n.t("action.delete"), role: .destructive) { try? store.delete(connection) }
+                        }
                     }
                 }
                 .onDelete(perform: delete)
@@ -30,6 +36,9 @@ struct FilesView: View {
             }
             .sheet(item: $adding) { kind in
                 AddConnectionView(kind: kind)
+            }
+            .sheet(item: $editing) { connection in
+                AddConnectionView(kind: connection.kind, existing: connection)
             }
         }
         .navigationViewStyle(.stack)

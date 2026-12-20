@@ -61,7 +61,7 @@ final class AppModel: ObservableObject {
                 } else {
                     size = try await volume.metadata(path: directory, item: item).size ?? 0
                 }
-                url = try proxy.register(volume: volume, directory: directory, item: item, size: size)
+                url = try await proxy.register(volume: volume, directory: directory, item: item, size: size)
             }
             playback = PlaybackSession(
                 title: item.name,

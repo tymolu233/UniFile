@@ -19,13 +19,17 @@ struct BrowserView: View {
     @State private var showNewFolder = false
     @State private var showImporter = false
     @State private var confirmDelete = false
+    @State private var shareURL: URL?
 
     var body: some View {
-        Group {
-            if settings.listing.iconView {
-                iconGrid
-            } else {
-                listView
+        VStack(spacing: 0) {
+            breadcrumb
+            Group {
+                if settings.listing.iconView {
+                    iconGrid
+                } else {
+                    listView
+                }
             }
         }
         .navigationTitle(directory.isRoot ? (connection.kind == .localDocuments ? L10n.t("location.local") : connection.displayName) : directory.name)
@@ -53,6 +57,11 @@ struct BrowserView: View {
                 Task { await upload(url) }
             }
         }
+        .sheet(isPresented: Binding(get: { shareURL != nil }, set: { if !$0 { shareURL = nil } })) {
+            if let shareURL {
+                ActivityView(items: [shareURL])
+            }
+        }
         .overlay {
             if isLoading { ProgressView() }
         }
@@ -65,6 +74,22 @@ struct BrowserView: View {
 
     private var visibleItems: [FileItem] {
         FileListing.apply(items, preferences: settings.listing)
+    }
+
+    private var breadcrumb: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 4) {
+                Text(connection.kind == .localDocuments ? L10n.t("location.local") : connection.displayName)
+                    .font(.caption)
+                ForEach(Array(directory.components.enumerated()), id: \.offset) { _, component in
+                    Image(systemName: "chevron.right").font(.caption2).foregroundColor(.secondary)
+                    Text(component).font(.caption)
+                }
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 6)
+        }
+        .background(Color(.secondarySystemBackground))
     }
 
     private var listView: some View {
@@ -174,6 +199,8 @@ struct BrowserView: View {
         }
         if connection.kind != .localDocuments {
             Button(L10n.t("action.download")) { Task { await download(item) } }
+        } else if !item.isDirectory {
+            Button("分享") { Task { await share(item) } }
         }
         Button(L10n.t("action.delete"), role: .destructive) {
             selected = [item.id]
@@ -252,13 +279,7 @@ struct BrowserView: View {
                 let ext = (item.name as NSString).pathExtension
                 copyName = ext.isEmpty ? "\(base) copy" : "\(base) copy.\(ext)"
             }
-            if item.isDirectory {
-                try await volume.createDirectory(path: directory, name: copyName)
-            } else {
-                let temp = FileManager.default.temporaryDirectory.appendingPathComponent(copyName)
-                try await volume.download(path: directory, item: item, to: temp)
-                try await volume.upload(path: directory, localURL: temp)
-            }
+            try await copyRecursive(volume: volume, item: item, from: directory, to: directory, destName: copyName)
             await reload()
         } catch {
             errorMessage = error.localizedDescription
@@ -271,6 +292,36 @@ struct BrowserView: View {
             let volume = try model.volume(for: connection)
             try await volume.move(from: directory, to: directory.parent, items: [item])
             await reload()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func copyRecursive(volume: VolumeProtocol, item: FileItem, from: VirtualPath, to: VirtualPath, destName: String) async throws {
+        if item.isDirectory {
+            try await volume.createDirectory(path: to, name: destName)
+            let children = try await volume.list(path: from.appending(item.name))
+            for child in children {
+                try await copyRecursive(volume: volume, item: child, from: from.appending(item.name), to: to.appending(destName), destName: child.name)
+            }
+        } else {
+            let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "-" + destName)
+            try await volume.download(path: from, item: item, to: temp)
+            let renamed = FileManager.default.temporaryDirectory.appendingPathComponent(destName)
+            if FileManager.default.fileExists(atPath: renamed.path) {
+                try FileManager.default.removeItem(at: renamed)
+            }
+            try FileManager.default.moveItem(at: temp, to: renamed)
+            try await volume.upload(path: to, localURL: renamed)
+        }
+    }
+
+    private func share(_ item: FileItem) async {
+        do {
+            let volume = try model.volume(for: connection)
+            if let local = volume as? LocalVolume {
+                shareURL = try local.fileURL(path: directory, item: item)
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
