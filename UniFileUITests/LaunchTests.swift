@@ -22,7 +22,7 @@ final class LaunchTests: XCTestCase {
 
         tab(app, zh: "设置", en: "Settings").tap()
         XCTAssertTrue(text(app, zh: "显示隐藏文件", en: "Show Hidden Files").waitForExistence(timeout: 5))
-        XCTAssertTrue(text(app, zh: "清除播放历史", en: "Clear Playback History").exists)
+        XCTAssertTrue(button(app, zh: "清除播放历史", en: "Clear Playback History").waitForExistence(timeout: 5))
     }
 
     private func tab(_ app: XCUIApplication, zh: String, en: String) -> XCUIElement {
@@ -35,5 +35,11 @@ final class LaunchTests: XCTestCase {
         let chinese = app.staticTexts[zh]
         if chinese.waitForExistence(timeout: 2) { return chinese }
         return app.staticTexts[en]
+    }
+
+    private func button(_ app: XCUIApplication, zh: String, en: String) -> XCUIElement {
+        let chinese = app.buttons[zh]
+        if chinese.waitForExistence(timeout: 2) { return chinese }
+        return app.buttons[en]
     }
 }
