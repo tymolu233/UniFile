@@ -10,6 +10,7 @@ struct BrowserView: View {
     @State private var current: VirtualPath
 
     @State private var items: [FileItem] = []
+    @State private var visibleItems: [FileItem] = []
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var selected: Set<String> = []
@@ -22,7 +23,7 @@ struct BrowserView: View {
     @State private var confirmDelete = false
     @State private var shareURL: URL?
     @State private var destinationMode: DestinationMode?
-    @State private var destinationFolders: [VirtualPath] = []
+    @State private var destinationPath = VirtualPath(locationId: Connection.localDocumentsID)
 
     init(connection: Connection, directory: VirtualPath) {
         self.connection = connection
@@ -50,6 +51,7 @@ struct BrowserView: View {
         .toolbar { toolbar }
         .task(id: current) { await reload() }
         .refreshable { await reload() }
+        .onChange(of: settings.listing) { _ in applyVisibleItems() }
         .alert(L10n.t("action.newFolder"), isPresented: $showNewFolder) {
             TextField(L10n.t("action.newFolder"), text: $folderName)
             Button(L10n.t("action.save")) { Task { await createFolder() } }
@@ -77,19 +79,15 @@ struct BrowserView: View {
             }
         }
         .sheet(item: $destinationMode) { mode in
-            NavigationView {
-                List(destinationFolders, id: \.posixPath) { folder in
-                    Button(folder.isRoot ? (connection.kind == .localDocuments ? L10n.t("location.local") : connection.displayName) : folder.posixPath) {
-                        Task { await applyDestination(mode, folder: folder) }
-                    }
+            DestinationPickerView(
+                connection: connection,
+                path: $destinationPath,
+                title: mode == .copy ? L10n.t("action.copy") : L10n.t("action.move"),
+                onCancel: { destinationMode = nil },
+                onChoose: { folder in
+                    Task { await applyDestination(mode, folder: folder) }
                 }
-                .navigationTitle(mode == .copy ? L10n.t("action.copy") : L10n.t("action.move"))
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(L10n.t("action.cancel")) { destinationMode = nil }
-                    }
-                }
-            }
+            )
         }
         .overlay {
             if isLoading { ProgressView() }
@@ -99,10 +97,6 @@ struct BrowserView: View {
         } message: {
             Text(errorMessage ?? "")
         }
-    }
-
-    private var visibleItems: [FileItem] {
-        FileListing.apply(items, preferences: settings.listing)
     }
 
     private var breadcrumb: some View {
@@ -197,13 +191,13 @@ struct BrowserView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .navigationBarTrailing) {
-            Button(isSelecting ? "完成" : "选择") { isSelecting.toggle(); selected.removeAll() }
+            Button(isSelecting ? L10n.t("action.done") : L10n.t("action.select")) { isSelecting.toggle(); selected.removeAll() }
             Menu {
                 Button(L10n.t("action.newFolder")) { showNewFolder = true }
                 if connection.kind != .localDocuments {
                     Button(L10n.t("action.upload")) { showImporter = true }
                 }
-                Button(settings.listing.iconView ? "列表" : "图标") {
+                Button(settings.listing.iconView ? L10n.t("view.list") : L10n.t("view.icons")) {
                     settings.listing.iconView.toggle()
                 }
                 if isSelecting {
@@ -238,7 +232,7 @@ struct BrowserView: View {
             Button(L10n.t("action.download")) { Task { await download(item) } }
         }
         if !item.isDirectory {
-            Button("分享") { Task { await share(item) } }
+            Button(L10n.t("action.share")) { Task { await share(item) } }
         }
         Button(L10n.t("action.delete"), role: .destructive) {
             selected = [item.id]
@@ -269,9 +263,14 @@ struct BrowserView: View {
         do {
             let volume = try model.volume(for: connection)
             items = try await volume.list(path: current)
+            applyVisibleItems()
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    private func applyVisibleItems() {
+        visibleItems = FileListing.apply(items, preferences: settings.listing)
     }
 
     private func createFolder() async {
@@ -310,22 +309,8 @@ struct BrowserView: View {
     }
 
     private func prepareDestination(_ mode: DestinationMode) async {
-        do {
-            let volume = try model.volume(for: connection)
-            destinationFolders = try await collectFolders(volume: volume, path: VirtualPath(locationId: connection.id))
-            destinationMode = mode
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    private func collectFolders(volume: VolumeProtocol, path: VirtualPath) async throws -> [VirtualPath] {
-        var result = [path]
-        let children = try await volume.list(path: path)
-        for child in children where child.isDirectory {
-            result += try await collectFolders(volume: volume, path: path.appending(child.name))
-        }
-        return result
+        destinationPath = VirtualPath(locationId: connection.id)
+        destinationMode = mode
     }
 
     private func applyDestination(_ mode: DestinationMode, folder: VirtualPath) async {
@@ -337,7 +322,7 @@ struct BrowserView: View {
             case .copy:
                 for item in targets {
                     let destName = folder.posixPath == current.posixPath ? duplicateName(for: item) : item.name
-                    try await copyRecursive(volume: volume, item: item, from: current, to: folder, destName: destName)
+                    try await copyItem(volume: volume, item: item, from: current, to: folder, destName: destName)
                 }
             case .move:
                 if folder.posixPath != current.posixPath {
@@ -357,6 +342,24 @@ struct BrowserView: View {
         let base = (item.name as NSString).deletingPathExtension
         let ext = (item.name as NSString).pathExtension
         return ext.isEmpty ? "\(base) copy" : "\(base) copy.\(ext)"
+    }
+
+    private func copyItem(volume: VolumeProtocol, item: FileItem, from: VirtualPath, to: VirtualPath, destName: String) async throws {
+        if destName == item.name {
+            try await volume.copy(from: from, to: to, items: [item])
+            return
+        }
+        let existing = try await volume.list(path: to)
+        if existing.contains(where: { $0.name == item.name }) {
+            try await copyRecursive(volume: volume, item: item, from: from, to: to, destName: destName)
+            return
+        }
+        try await volume.copy(from: from, to: to, items: [item])
+        try await volume.rename(
+            path: to,
+            item: FileItem(id: item.name, name: item.name, kind: item.kind),
+            to: destName
+        )
     }
 
     private func copyRecursive(volume: VolumeProtocol, item: FileItem, from: VirtualPath, to: VirtualPath, destName: String) async throws {
@@ -462,6 +465,54 @@ struct BrowserView: View {
             } else {
                 try await volume.upload(path: path, localURL: url)
             }
+        }
+    }
+}
+
+private struct DestinationPickerView: View {
+    @EnvironmentObject private var model: AppModel
+    let connection: Connection
+    @Binding var path: VirtualPath
+    let title: String
+    let onCancel: () -> Void
+    let onChoose: (VirtualPath) -> Void
+
+    @State private var folders: [FileItem] = []
+    @State private var errorMessage: String?
+
+    var body: some View {
+        NavigationView {
+            List {
+                Button(L10n.t("action.chooseFolder")) { onChoose(path) }
+                if !path.isRoot {
+                    Button(L10n.t("action.parentFolder")) { path = path.parent }
+                }
+                ForEach(folders) { folder in
+                    Button(folder.name) { path = path.appending(folder.name) }
+                }
+            }
+            .navigationTitle(title)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.t("action.cancel"), action: onCancel)
+                }
+            }
+            .task(id: path) { await reload() }
+            .alert(L10n.t("error.generic"), isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
+                Button("OK", role: .cancel) { errorMessage = nil }
+            } message: {
+                Text(errorMessage ?? "")
+            }
+        }
+        .navigationViewStyle(.stack)
+    }
+
+    private func reload() async {
+        do {
+            let volume = try model.volume(for: connection)
+            folders = try await volume.list(path: path).filter(\.isDirectory)
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 }

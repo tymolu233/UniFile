@@ -29,7 +29,7 @@ struct PlayerScreen: View {
             }
             .ignoresSafeArea()
 
-            Button("关闭") {
+            Button(L10n.t("player.close")) {
                 stopAVPlayer()
                 if session.backend == .mpv {
                     model.saveProgress(session: session, position: mpvState.time, duration: mpvState.duration)
@@ -47,7 +47,7 @@ struct PlayerScreen: View {
     private var mpvControls: some View {
         VStack(spacing: 8) {
             HStack {
-                Button(mpvState.paused ? "播放" : "暂停") {
+                Button(mpvState.paused ? L10n.t("player.play") : L10n.t("player.pause")) {
                     mpvState.togglePause()
                 }
                 Text(timeLabel(mpvState.time))
@@ -88,7 +88,7 @@ struct PlayerScreen: View {
                     try? await Task.sleep(nanoseconds: 50_000_000)
                 }
             }
-            if session.startPosition > 1 {
+            if session.startPosition > 0 {
                 await avPlayer.seek(to: CMTime(seconds: session.startPosition, preferredTimescale: 600))
             }
             avPlayer.play()

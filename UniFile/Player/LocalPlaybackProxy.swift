@@ -17,7 +17,9 @@ final class LocalPlaybackProxy: @unchecked Sendable {
 
     func start() async throws {
         if listener != nil, port != 0 { return }
-        let listener = try NWListener(using: .tcp, on: .any)
+        let parameters = NWParameters.tcp
+        parameters.requiredInterfaceType = .loopback
+        let listener = try NWListener(using: parameters, on: .any)
         listener.newConnectionHandler = { [weak self] connection in
             self?.handle(connection)
         }
@@ -60,14 +62,30 @@ final class LocalPlaybackProxy: @unchecked Sendable {
 
     private func handle(_ connection: NWConnection) {
         connection.start(queue: .global(qos: .userInitiated))
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 64 * 1024) { [weak self] data, _, _, _ in
-            guard let self, let data, let request = String(data: data, encoding: .utf8) else {
+        receiveRequest(connection, buffer: Data())
+    }
+
+    private func receiveRequest(_ connection: NWConnection, buffer: Data) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 64 * 1024) { [weak self] data, _, isComplete, _ in
+            guard let self else {
                 connection.cancel()
                 return
             }
-            Task {
-                await self.serve(connection, request: request)
+            var next = buffer
+            if let data {
+                next.append(data)
             }
+            if let request = String(data: next, encoding: .utf8), request.contains("\r\n\r\n") {
+                Task {
+                    await self.serve(connection, request: request)
+                }
+                return
+            }
+            if isComplete || next.count >= 64 * 1024 {
+                connection.cancel()
+                return
+            }
+            self.receiveRequest(connection, buffer: next)
         }
     }
 

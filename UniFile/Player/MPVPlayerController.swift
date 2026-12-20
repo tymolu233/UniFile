@@ -91,7 +91,7 @@ final class MPVPlayerController: UIViewController {
 
     private func loadFile(_ url: URL) {
         command("loadfile", args: [url.isFileURL ? url.path : url.absoluteString, "replace"])
-        if startPosition > 1 {
+        if startPosition > 0 {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
                 self?.seek(to: self?.startPosition ?? 0)
             }

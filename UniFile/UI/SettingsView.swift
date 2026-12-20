@@ -16,8 +16,8 @@ struct SettingsView: View {
                         Text(L10n.t("sort.size")).tag(SortKey.size)
                         Text(L10n.t("sort.type")).tag(SortKey.type)
                     }
-                    Toggle("升序", isOn: $settings.listing.sortAscending)
-                    Toggle("文件夹优先", isOn: $settings.listing.foldersFirst)
+                    Toggle(L10n.t("settings.ascending"), isOn: $settings.listing.sortAscending)
+                    Toggle(L10n.t("settings.foldersFirst"), isOn: $settings.listing.foldersFirst)
                 }
                 Section(L10n.t("settings.player")) {
                     Picker(L10n.t("settings.engine"), selection: $settings.playerEngine) {

@@ -16,7 +16,7 @@ struct FilesView: View {
                     }
                     .contextMenu {
                         if connection.kind != .localDocuments {
-                            Button("编辑") { editing = connection }
+                            Button(L10n.t("action.edit")) { editing = connection }
                             Button(L10n.t("action.delete"), role: .destructive) { try? store.delete(connection) }
                         }
                     }

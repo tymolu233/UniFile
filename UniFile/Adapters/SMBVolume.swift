@@ -60,8 +60,14 @@ final class SMBVolume: VolumeProtocol, @unchecked Sendable {
         try await connect()
         let smbRange: Range<Int64>?
         if let range {
-            let end = (range.endInclusive ?? Int64.max - 1) + 1
-            smbRange = range.start..<end
+            let endExclusive: Int64
+            if let end = range.endInclusive {
+                endExclusive = end + 1
+            } else {
+                let attributes = try await manager.attributesOfItem(atPath: smbPath(childPath(of: path, item: item)))
+                endExclusive = (attributes[.fileSizeKey] as? NSNumber)?.int64Value ?? range.start
+            }
+            smbRange = range.start..<max(endExclusive, range.start)
         } else {
             smbRange = nil
         }

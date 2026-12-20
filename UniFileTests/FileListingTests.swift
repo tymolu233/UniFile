@@ -19,6 +19,27 @@ final class FileListingTests: XCTestCase {
         XCTAssertEqual(listed.map(\.name), ["Folder", "a.txt", "b.txt"])
     }
 
+    func testSortsBySizeDateAndTypeDescending() {
+        let older = Date(timeIntervalSince1970: 10)
+        let newer = Date(timeIntervalSince1970: 20)
+        let items = [
+            FileItem(id: "b", name: "b.mov", kind: .file, size: 2, modifiedAt: older),
+            FileItem(id: "a", name: "a.mp4", kind: .file, size: 9, modifiedAt: newer)
+        ]
+        var preferences = ListingPreferences()
+        preferences.foldersFirst = false
+        preferences.sortAscending = false
+
+        preferences.sortKey = .size
+        XCTAssertEqual(FileListing.apply(items, preferences: preferences).map(\.name), ["a.mp4", "b.mov"])
+
+        preferences.sortKey = .date
+        XCTAssertEqual(FileListing.apply(items, preferences: preferences).map(\.name), ["a.mp4", "b.mov"])
+
+        preferences.sortKey = .type
+        XCTAssertEqual(FileListing.apply(items, preferences: preferences).map(\.name), ["b.mov", "a.mp4"])
+    }
+
     func testDisplayNameCanHideExtension() {
         let item = FileItem(id: "1", name: "Clip.mp4", kind: .file)
         XCTAssertEqual(item.displayName(showExtension: false), "Clip")

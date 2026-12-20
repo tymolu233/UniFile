@@ -59,7 +59,8 @@ final class ConnectionStore: ObservableObject {
         try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         let data = try encoder.encode(connections)
         try data.write(to: fileURL, options: .atomic)
-        if let json = String(data: data, encoding: .utf8), json.localizedCaseInsensitiveContains("password") {
+        if let object = try JSONSerialization.jsonObject(with: data) as? [[String: Any]],
+           object.contains(where: { $0.keys.contains(where: { $0.localizedCaseInsensitiveCompare("password") == .orderedSame }) }) {
             throw UniFileError.operationFailed("连接文件不能包含密码字段")
         }
     }

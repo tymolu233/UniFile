@@ -134,15 +134,19 @@ final class WebDAVVolume: NSObject, VolumeProtocol, URLSessionDelegate, @uncheck
     }
 
     func upload(path: VirtualPath, localURL: URL) async throws {
-        var request = try makeRequest(path: path.appending(localURL.lastPathComponent), method: "PUT")
-        request.httpBody = try Data(contentsOf: localURL)
-        let (_, response) = try await session.data(for: request)
+        let request = try makeRequest(path: path.appending(localURL.lastPathComponent), method: "PUT")
+        let (_, response) = try await session.upload(for: request, fromFile: localURL)
         try throwIfNeeded(response, allowed: [200, 201, 204])
     }
 
     func download(path: VirtualPath, item: FileItem, to localURL: URL) async throws {
-        let data = try await read(path: path, item: item, range: nil)
-        try data.write(to: localURL, options: .atomic)
+        let request = try makeRequest(path: childPath(of: path, item: item), method: "GET")
+        let (tempURL, response) = try await session.download(for: request)
+        try throwIfNeeded(response, allowed: [200, 206])
+        if FileManager.default.fileExists(atPath: localURL.path) {
+            try FileManager.default.removeItem(at: localURL)
+        }
+        try FileManager.default.moveItem(at: tempURL, to: localURL)
     }
 
     func urlSession(

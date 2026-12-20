@@ -22,30 +22,30 @@ struct AddConnectionView: View {
     var body: some View {
         NavigationView {
             Form {
-                TextField("显示名", text: $displayName)
-                TextField("主机", text: $host)
+                TextField(L10n.t("connection.displayName"), text: $displayName)
+                TextField(L10n.t("connection.host"), text: $host)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 if kind == .webdav {
-                    TextField("端口", text: $port)
+                    TextField(L10n.t("connection.port"), text: $port)
                         .keyboardType(.numberPad)
-                    TextField("路径", text: $path)
+                    TextField(L10n.t("connection.path"), text: $path)
                     Toggle("HTTPS", isOn: $useTLS)
-                    Toggle("允许自签证书", isOn: $allowInsecureTLS)
+                    Toggle(L10n.t("connection.allowInsecureTLS"), isOn: $allowInsecureTLS)
                 } else {
-                    TextField("共享名", text: $share)
-                    TextField("域", text: $domain)
+                    TextField(L10n.t("connection.share"), text: $share)
+                    TextField(L10n.t("connection.domain"), text: $domain)
                 }
-                TextField("用户名", text: $username)
+                TextField(L10n.t("connection.username"), text: $username)
                     .textInputAutocapitalization(.never)
-                SecureField(existing == nil ? "密码" : "密码（留空则保持不变）", text: $password)
+                SecureField(existing == nil ? L10n.t("connection.password") : L10n.t("connection.passwordKeep"), text: $password)
                 if let errorMessage {
                     Text(errorMessage).foregroundColor(.red)
                 }
             }
             .navigationTitle(existing == nil
                              ? (kind == .webdav ? L10n.t("action.addWebDAV") : L10n.t("action.addSMB"))
-                             : "编辑连接")
+                             : L10n.t("connection.edit"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L10n.t("action.cancel")) { dismiss() }
