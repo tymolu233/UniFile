@@ -43,6 +43,7 @@ final class AppModel: ObservableObject {
             try! PlaybackHistoryStore(fileURL: fileManager.temporaryDirectory.appendingPathComponent("unifile-history.sqlite"))
         }()
         registry = VolumeRegistry(documentsURL: documentsURL, connectionStore: connectionStore)
+        UITestSeed.applyIfNeeded(documentsURL: documentsURL)
         transferObserver = transfers.objectWillChange.sink { [weak self] _ in
             self?.objectWillChange.send()
         }

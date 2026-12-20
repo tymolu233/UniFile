@@ -25,6 +25,28 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(button(app, zh: "清除播放历史", en: "Clear Playback History").waitForExistence(timeout: 5))
     }
 
+    func testPreviewTextAndPlaySeededVideo() {
+        let app = XCUIApplication()
+        app.launchArguments.append("-UITestSeedDocuments")
+        app.launch()
+
+        let local = text(app, zh: "本机文档", en: "On My Device")
+        XCTAssertTrue(local.waitForExistence(timeout: 8))
+        local.tap()
+
+        let readme = text(app, zh: "uitest-readme.txt", en: "uitest-readme.txt")
+        XCTAssertTrue(readme.waitForExistence(timeout: 8))
+        readme.tap()
+        XCTAssertTrue(button(app, zh: "关闭", en: "Close").waitForExistence(timeout: 8))
+        button(app, zh: "关闭", en: "Close").tap()
+
+        let clip = text(app, zh: "uitest-clip.mp4", en: "uitest-clip.mp4")
+        XCTAssertTrue(clip.waitForExistence(timeout: 8))
+        clip.tap()
+        XCTAssertTrue(button(app, zh: "关闭", en: "Close").waitForExistence(timeout: 8))
+        button(app, zh: "关闭", en: "Close").tap()
+    }
+
     private func tab(_ app: XCUIApplication, zh: String, en: String) -> XCUIElement {
         let chinese = app.tabBars.buttons[zh]
         if chinese.waitForExistence(timeout: 2) { return chinese }
