@@ -73,18 +73,18 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
             TAG="v${VERSION}"
           fi
-          cat > dist/notes.md <<'EOF'
-UniFile 发行包。
-
-- 本机 Documents、WebDAV、SMB2/3
-- 浏览、搜索、文件操作、下载/上传、Zip
-- 播放历史、AVPlayer 与 MPV
-- 简体中文与英文
-
-这是未签名 IPA。普通未越狱设备无法直接安装，需要用自己的 Apple 证书重签，或在支持未签名安装的环境中使用。
-
-第三方：MPVKit / libmpv / FFmpeg（LGPL）、AMSMB2 / libsmb2（LGPL 2.1）、ZIPFoundation（MIT）。源码见本仓库与对应上游。
-EOF
+          {
+            echo "UniFile ${VERSION} 发行包。"
+            echo
+            echo "- 本机 Documents、WebDAV、SMB2/3"
+            echo "- 浏览、搜索、文件操作、下载/上传、Zip"
+            echo "- 播放历史、AVPlayer 与 MPV"
+            echo "- 简体中文与英文"
+            echo
+            echo "这是未签名 IPA。普通未越狱设备无法直接安装，需要用自己的 Apple 证书重签，或在支持未签名安装的环境中使用。"
+            echo
+            echo "第三方：MPVKit / libmpv / FFmpeg（LGPL）、AMSMB2 / libsmb2（LGPL 2.1）、ZIPFoundation（MIT）。源码见本仓库与对应上游。"
+          } > dist/notes.md
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$IPA" dist/SHA256SUMS --clobber
           else
