@@ -27,6 +27,8 @@ open UniFile.xcodeproj
 
 编译与测试走 GitHub Actions：`macos-26`、Xcode 26.6、iPhone 17 / iOS 26.5。
 
+发行包由 `.github/workflows/release.yml` 在打 `v*` 标签时生成，并发布到 GitHub Releases。当前流程产出未签名 IPA。
+
 ## 许可
 
 应用代码按仓库后续声明发布。第三方：
