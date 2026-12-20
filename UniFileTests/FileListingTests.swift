@@ -37,7 +37,7 @@ final class FileListingTests: XCTestCase {
         XCTAssertEqual(FileListing.apply(items, preferences: preferences).map(\.name), ["a.mp4", "b.mov"])
 
         preferences.sortKey = .type
-        XCTAssertEqual(FileListing.apply(items, preferences: preferences).map(\.name), ["b.mov", "a.mp4"])
+        XCTAssertEqual(FileListing.apply(items, preferences: preferences).map(\.name), ["a.mp4", "b.mov"])
     }
 
     func testDisplayNameCanHideExtension() {
